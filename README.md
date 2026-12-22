@@ -1,186 +1,115 @@
-# 📲 Push Notification System with Firebase and Azure
+<div align="center">
 
-This project demonstrates a **real-world implementation** of push notification systems using both **Azure Push Notification** and **Firebase Cloud Messaging (FCM)**. It is designed to help developers integrate push notifications seamlessly into their applications.
+# Push Notifications for .NET
 
----
+**An ASP.NET Core API that sends push notifications two ways, through Firebase Cloud Messaging directly and through Azure Notification Hubs, with users stored in Firestore and every endpoint ready to try in Swagger.**
 
-## 🚀 Features
+[![Build](https://github.com/dipjyotisikder/firebase-push-notification-dotnet-demo/actions/workflows/dotnet.yml/badge.svg)](https://github.com/dipjyotisikder/firebase-push-notification-dotnet-demo/actions/workflows/dotnet.yml)
+[![.NET 6](https://img.shields.io/badge/.NET-6-512BD4)](https://dotnet.microsoft.com)
+[![Firebase Admin SDK](https://img.shields.io/badge/Firebase-Admin%20SDK-FFCA28)](https://firebase.google.com/docs/admin/setup)
+[![Azure Notification Hubs](https://img.shields.io/badge/Azure-Notification%20Hubs-0078D4)](https://learn.microsoft.com/azure/notification-hubs/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-0f766e)](LICENSE.md)
 
-- **Azure Push Notification Integration**: Send notifications to devices using Azure Notification Hubs.
-- **Firebase Cloud Messaging (FCM)**: Leverage Firebase for scalable, cross-platform notifications.
-- **Firestore Database Support**: Store and retrieve notification data using Google Firestore.
-- **Dependency Injection (DI)**: Clean architecture with reusable services and repositories.
-- **Swagger Integration**: Explore and test APIs directly in your browser.
-- **Flexible Configuration**: Easily switch between Azure and Firebase.
+[Features](#features) · [Quick start](#quick-start) · [Endpoints](#endpoints) · [Project structure](#project-structure) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
----
-
-## 📦 Technologies Used
-
-- **.NET 6** for building the backend.
-- **Firebase Admin SDK** for FCM integration.
-- **Google Firestore** for database operations.
-- **Azure Notification Hubs** for sending notifications.
-- **Swagger** for API documentation and testing.
-- **Dependency Injection** for modular and testable architecture.
+</div>
 
 ---
 
-## ⚙️ Installation
+## Why this project
 
-### Prerequisites
+Push notifications in .NET usually start with a choice: talk to Firebase Cloud Messaging yourself, or put Azure Notification Hubs in front of it. This project does both side by side in one small API, so you can compare them, copy the one you need, and see how device registration, tags and token cleanup work in each.
 
-1. **.NET SDK 6 or later**  
-   Download and install from [here](https://dotnet.microsoft.com/).
-   
-2. **Google Service Account JSON**  
-   Generate a service account JSON key from the Firebase console under "Project Settings > Service Accounts." Save this file for use in the app configuration.
+Use it as a starter: click **Use this template** to get your own copy.
 
-3. **Azure Notification Hub Connection String**  
-   Create a notification hub in Azure and copy the connection string.
+## Features
 
----
+- **FCM direct.** Send to a device token with the Firebase Admin SDK, and get back which tokens failed.
+- **Azure Notification Hubs.** Register and remove device installations, then send to devices by tag. FCM is wired up; APNs and WNS are ready to switch on in `AzurePushNotificationService`.
+- **Firestore users.** A generic `IFirebaseRepository<T>` plus a `UserRepository` for create, read and delete.
+- **Reusable library.** The Notification Hubs client lives in `PN.Library`, separate from the API, so you can lift it into your own app.
+- **Swagger UI** for every endpoint.
+- **StyleCop analyzers** keep the code consistent.
 
-### Steps to Run
+## Quick start
 
-1. **Clone the repository**  
-   ```
-   git clone push-notification-example
-   cd push-notification-example
-   ```
+You need:
 
-2. **Restore dependencies**  
-   ```
-   dotnet restore
-   ```
+- the [.NET 6 SDK](https://dotnet.microsoft.com/download) or later,
+- a Firebase project with a **service account key** (Firebase console → Project settings → Service accounts → Generate new private key),
+- for the Azure endpoints, a **Notification Hub** with FCM configured, and its connection string.
 
-3. **Configure the application**  
-   Update the `appsettings.json` file with the following:
+```bash
+git clone https://github.com/dipjyotisikder/firebase-push-notification-dotnet-demo.git
+cd firebase-push-notification-dotnet-demo/PN
+```
 
-   - Firebase JSON Credential:
-     ```json
-     "GoogleCredential": {
-         "type": "service_account",
-         "project_id": "your-project-id",
-         "private_key_id": "your-private-key-id",
-         "private_key": "your-private-key",
-         "client_email": "your-client-email",
-         "client_id": "your-client-id",
-         "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-         "token_uri": "https://oauth2.googleapis.com/token",
-         "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
-         "client_x509_cert_url": "your-cert-url"
-     }
-     ```
+Keep the keys out of source control with user secrets. Copy each value from your service account JSON:
 
-   - Azure Notification Hub:
-     ```json
-     "NotificationHubOptions": {
-         "ConnectionString": "your-azure-connection-string",
-         "HubName": "your-notification-hub-name"
-     }
-     ```
+```bash
+dotnet user-secrets set "GoogleCredential:Type" "service_account"
+dotnet user-secrets set "GoogleCredential:ProjectId" "<project_id>"
+dotnet user-secrets set "GoogleCredential:PrivateKeyId" "<private_key_id>"
+dotnet user-secrets set "GoogleCredential:PrivateKey" "<private_key>"
+dotnet user-secrets set "GoogleCredential:ClientEmail" "<client_email>"
+dotnet user-secrets set "GoogleCredential:ClientId" "<client_id>"
+dotnet user-secrets set "GoogleCredential:TokenUri" "https://oauth2.googleapis.com/token"
 
-4. **Run the application**  
-   Start the application:
-   ```
-   dotnet run
-   ```
+dotnet user-secrets set "NotificationHubOptions:Name" "<hub name>"
+dotnet user-secrets set "NotificationHubOptions:ConnectionString" "<DefaultFullSharedAccessSignature connection string>"
+```
 
-5. **Access the Swagger UI**  
-   Navigate to [https://localhost:5001/swagger](https://localhost:5001/swagger) to explore and test the APIs.
+Then run it. Swagger opens at https://localhost:7001/swagger:
 
----
+```bash
+dotnet run
+```
 
-## 🛠️ Usage
+The app reads the Firebase credentials at startup, so it stops with an error until they are set.
 
-### Azure Push Notifications
+## Endpoints
 
-- Inject and use the `IAzurePushNotificationService` for sending notifications via Azure Notification Hubs.
-- Example usage in a controller:
-   ```csharp
-   public class NotificationsController : ControllerBase
-   {
-       private readonly IAzurePushNotificationService _azurePushNotificationService;
+### Firebase Cloud Messaging
 
-       public NotificationsController(IAzurePushNotificationService azurePushNotificationService)
-       {
-           _azurePushNotificationService = azurePushNotificationService;
-       }
+| Method | Route | Body |
+|---|---|---|
+| `POST` | `/api/FirebaseNotifications/sendNotification` | `{ "fcmToken": "...", "title": "Hello", "body": "From .NET" }` |
 
-       [HttpPost("send-azure-notification")]
-       public async Task<IActionResult> SendAzureNotification(string message, string tag)
-       {
-           await _azurePushNotificationService.SendNotificationAsync(message, tag);
-           return Ok("Notification sent via Azure!");
-       }
-   }
-   ```
+### Azure Notification Hubs
 
-### Firebase Push Notifications
+| Method | Route | Body |
+|---|---|---|
+| `PUT` | `/api/AzureNotifications/deviceInstallations` | `{ "installationId": "...", "platform": "fcm", "pushChannel": "<FCM token>", "tags": ["news"] }` |
+| `DELETE` | `/api/AzureNotifications/deviceInstallations/{installationId}` | |
+| `POST` | `/api/AzureNotifications/sendNotification` | `{ "title": "Hello", "body": "From .NET", "tags": ["news"] }` |
 
-- Store data in Firestore using the `FirebaseRepository` and send notifications via Firebase Admin SDK.
-- Example usage:
-   ```csharp
-   public class FirebaseController : ControllerBase
-   {
-       private readonly IUserRepository _userRepository;
+### Firestore users
 
-       public FirebaseController(IUserRepository userRepository)
-       {
-           _userRepository = userRepository;
-       }
+| Method | Route | Body |
+|---|---|---|
+| `GET` | `/api/Firestore/all` | |
+| `GET` | `/api/Firestore/{id}` | |
+| `POST` | `/api/Firestore/create` | `{ "firstName": "Ada", "lastName": "Lovelace", "email": "ada@example.com" }` |
+| `DELETE` | `/api/Firestore/delete/{id}` | |
 
-       [HttpPost("send-firebase-notification")]
-       public async Task<IActionResult> SendFirebaseNotification(string userId, string message)
-       {
-           var user = await _userRepository.GetUserAsync(userId);
-           if (user == null) return NotFound("User not found!");
+## Project structure
 
-           // Logic to send notification using FirebaseAdmin SDK...
-           return Ok("Notification sent via Firebase!");
-       }
-   }
-   ```
+```text
+PN.sln
+├── PN/                         ASP.NET Core API
+│   ├── Controllers/            FirebaseNotifications, AzureNotifications, Firestore
+│   ├── Repositories/           IFirebaseRepository<T>, UserRepository
+│   ├── Entities/ Models/       Firestore entities and request models
+│   └── Program.cs              Firebase app, Firestore client, Notification Hubs, Swagger
+└── PN.Library/                 reusable Notification Hubs client
+    ├── Services/               IAzurePushNotificationService
+    └── Models/                 installation, notification and hub option models
+```
 
----
+## Contributing
 
-## 🔗 API Endpoints
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-### Notification Endpoints
-- `POST /send-azure-notification`: Send a push notification via Azure Notification Hub.
-- `POST /send-firebase-notification`: Send a push notification via Firebase.
+## License
 
----
-
-## 🔑 Key Components
-
-- **`IAzurePushNotificationService`**  
-  Handles communication with Azure Notification Hub.
-  
-- **`IFirebaseRepository<>`**  
-  Generic repository for Firestore operations.
-
-- **`UserRepository`**  
-  Custom repository to manage users in Firestore.
-
-- **`NotificationHubOptions`**  
-  Configuration for Azure Notification Hub.
-
----
-
-## 📜 License
-
-This project is licensed under the [MIT License](LICENSE).
-
----
-
-## 🙌 Contributing
-
-Contributions are welcome! If you have ideas to improve the project, feel free to fork the repository, make changes, and submit a pull request.
-
----
-
-## ❤️ Acknowledgments
-
-Special thanks to **Firebase**, **Azure**, and the **.NET Community** for their robust tools and resources that make development simpler and more effective.
+[MIT](LICENSE.md) © Dipjyoti Sikder
